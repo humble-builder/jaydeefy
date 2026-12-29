@@ -22,7 +22,7 @@ google_api_key_header = APIKeyHeader(
     "/assess",
     summary="Assess resume against JD",
     description="Evaluates how well a candidate's resume demonstrates the requirements in a job description.",
-    tags=["assessment","improvement"],
+    tags=["assessment"],
     response_model=MatchAnalysis
 )
 async def assess_endpoint(
