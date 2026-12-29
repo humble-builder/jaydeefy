@@ -2,7 +2,7 @@
 
 > Interview Assist · Prototype implementation and design notes
 >
-> Aim → understand the JD, extract resume evidence, then compare.
+> Aim → compare a JD with resume evidence, explain the findings, and help the candidate improve the resume with a readable downloadable report.
 > Target role → AI / GenAI engineer.
 
 ## The big picture
@@ -15,7 +15,9 @@ Resume ────────→ Resume Analyst ────┘
 
 → First two agents work independently, in parallel.
 → They communicate through structured outputs.
-→ Interview panel comes later.
+→ Current endpoint returns structured match findings.
+→ The next product step is an Improvement Agent that gives evidence-grounded, honest resume suggestions and a downloadable report.
+→ Clarification questions stay in the report; this prototype does not add an interactive follow-up UI.
 
 **Remember:** assess what the resume demonstrates. Missing evidence ≠ missing ability.
 
@@ -139,6 +141,8 @@ JD distinction:
 5. `uncertainty_level` → low / medium / high.
 6. `clarification_question` → decision-relevant question; otherwise empty.
 
+The schema does not yet identify whether a clarification is for the candidate or recruiter. Add an explicit optional recipient field before building the Improvement Agent, so it can separate JD questions from resume improvements.
+
 ### Why references?
 
 → IDs act like foreign keys.
@@ -234,18 +238,19 @@ Remember → absence alone should not block an application.
 - [x] Implement the analysts and validate their outputs.
 - [x] Build the ADK workflow: JD and Resume Analysts in parallel, then Match Assessor.
 - [x] Add the FastAPI `/assess` endpoint and normalize inputs to `AssessmentRequest`.
-- [x] Add PDF/DOCX extraction through Docling for JD and resume uploads.
-- [x] Move shared local model configuration to `api/.env`; keep the example in `api/.env.example`.
-- [ ] Design overall application-readiness rules.
-- [ ] Add resume-based and JD-based interview agents later.
+- [x] Replace Docling with `pypdf` and `python-docx` for PDF/DOCX text extraction.
+- [x] Accept Gemini BYOK through the `X-Google-API-Key` request header; keep `ADK_MODEL` in `api/.env`.
+- [ ] Add an explicit clarification recipient (`candidate` or `recruiter`) to each assessment.
+- [ ] Add an Improvement Agent for evidence-grounded resume suggestions.
+- [ ] Generate a readable downloadable DOCX report from the assessment and suggestions.
 
 ## Recent API and upload notes
 
 - JD input is either pasted text or a PDF/DOCX upload; the resume upload is required.
 - The API keeps the ADK workflow input text-only after document extraction.
-- Local smoke checks passed for DOCX extraction, upload validation errors, and the endpoint with a stubbed ADK call.
-- A real model-backed upload request could not be completed from the restricted network environment; test it from a network-enabled local run.
-- `api/.env` is local-only and ignored by Git. `api/.env.example` documents the required variables without credentials.
-- The current environment key is app-wide. User-specific BYOK model clients are a later feature.
+- `pypdf` extracts text from PDFs; scanned/image-only PDFs without embedded text are unsupported.
+- `python-docx` walks paragraphs and tables in document order. Table formatting is reduced to row text.
+- `api/.env` is local-only and ignored by Git. It contains `ADK_MODEL`; callers provide their Gemini API key in `X-Google-API-Key`.
+- The API currently returns `MatchAnalysis` JSON. The Improvement Agent and downloadable DOCX report are planned, not implemented.
 
-**Revision cue → Extract → reference → compare → explain → clarify.**
+**Revision cue → Extract → reference → compare → explain → clarify → suggest → report.**
