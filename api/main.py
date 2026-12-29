@@ -1,8 +1,8 @@
 import asyncio, logging
 from pathlib import Path
 from dotenv import load_dotenv
-from typing import Optional
-from fastapi import FastAPI, HTTPException, Form, File, UploadFile
+from fastapi import FastAPI, HTTPException, Form, File, UploadFile, Security
+from fastapi.security import APIKeyHeader
 from .schemas import AssessmentRequest
 from .service import assess as run_assessment
 from match_assessor.schemas import MatchAnalysis
@@ -13,6 +13,11 @@ parser = DocumentParser()
 logger = logging.getLogger(__name__)
 load_dotenv(Path(__file__).resolve().parents[1] / "api" / ".env")
 
+google_api_key_header = APIKeyHeader(
+    name="X-Google-API-Key",
+    auto_error=True,
+)
+
 @app.post(
     "/assess",
     summary="Assess resume against JD",
@@ -20,10 +25,14 @@ load_dotenv(Path(__file__).resolve().parents[1] / "api" / ".env")
     response_model=MatchAnalysis
 )
 async def assess_endpoint(
+    gemini_api_key: str = Security(google_api_key_header),
     jd_text: str = Form("", description="Job description as raw text"),
     jd_file: UploadFile=File(None, description="PDF or DOCX file for the JD if available"),
     resume_file: UploadFile=File(description="PDF or DOCX file for your resume")
 ) -> MatchAnalysis:
+
+    if not gemini_api_key or not gemini_api_key.strip():
+        raise HTTPException(status_code=403, detail="Please provide a gemini api key")
 
     has_jd_text = bool(jd_text and jd_text.strip())
     has_jd_file = bool(jd_file and jd_file.filename)
@@ -31,7 +40,7 @@ async def assess_endpoint(
     user_resume = ""
 
     if not has_jd_text and not has_jd_file:
-        raise HTTPException(status_code=400, detail="Require job description to proceed further")
+        raise HTTPException(status_code=400, detail="Please provide a job description to proceed further")
     if has_jd_text and has_jd_file:
         raise HTTPException(status_code=400, detail="Please provide only one; either a text or a file")
     if jd_file:
@@ -43,7 +52,7 @@ async def assess_endpoint(
     try:
         request = AssessmentRequest(jd_text=job_description, resume_text=user_resume)
         async with asyncio.timeout(120):
-            result = await run_assessment(request)
+            result = await run_assessment(request, gemini_api_key)
 
     except TimeoutError as exc:
         raise HTTPException(status_code=504, detail="Assessment timed out!! Please try again.")
