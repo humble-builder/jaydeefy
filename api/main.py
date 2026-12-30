@@ -46,7 +46,7 @@ async def assess_endpoint(
 ) -> StreamingResponse:
 
     header_key = gemini_api_key if gemini_api_key and gemini_api_key.strip() else None
-    env_key = os.getenv("GEMINI_API_KEY")
+    env_key = os.getenv("GOOGLE_API_KEY")
     env_key = env_key if env_key and env_key.strip() else None
 
     logger.info(
