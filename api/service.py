@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from match_assessor.schemas import MatchAnalysis
+from improvement_agent.schemas import Feedback
 from .schemas import AssessmentRequest
 from workflow.agent import create_workflow
 from google.genai import types, Client
@@ -11,7 +11,7 @@ from google.adk.models.google_llm import Gemini
 
 load_dotenv(Path(__file__).resolve().parents[1] / "api" / ".env")
 
-async def assess(request: AssessmentRequest, gemini_api_key: str) -> MatchAnalysis:
+async def assess(request: AssessmentRequest, gemini_api_key: str) -> Feedback:
 
     client = Client(api_key=gemini_api_key, enterprise=False)
     model = Gemini(model=os.environ["ADK_MODEL"], client=client)
@@ -51,9 +51,9 @@ async def assess(request: AssessmentRequest, gemini_api_key: str) -> MatchAnalys
     if final_session is None:
         raise ValueError(f"Session not found for user {session.user_id}")
     
-    raw_output = final_session.state.get("validated_match_assessment")
+    raw_output = final_session.state.get("validated_improvement_feedback")
     if raw_output is None:
-        raise ValueError("Match assessment is not generated for given jd and resume")
+        raise ValueError("Improvement feedback is not generated for given jd and resume")
     
-    return MatchAnalysis.model_validate(raw_output)
+    return Feedback.model_validate(raw_output)
 

@@ -1,16 +1,16 @@
 # jaydeefy
 
-Prototype for comparing a job description with resume evidence. The JD Analyst and Resume Analyst run in parallel, then the Match Assessor produces requirement-level findings.
+Prototype for comparing a job description with resume evidence. The JD Analyst and Resume Analyst run in parallel, then the Match Assessor and Improvement Agent produce grounded feedback in a downloadable report.
 
 ## Current workflow
 
 ```text
 JD text or file → JD Analyst ─────┐
-                                  ├→ JoinNode → Match Assessor → MatchAnalysis JSON
+                                  ├→ JoinNode → Match Assessor → Improvement Agent → DOCX
 Resume file → Resume Analyst ────┘
 ```
 
-The analyst callbacks validate structured output before publishing it to workflow state. The Match Assessor references JD item IDs and resume evidence IDs; its validator checks those references and assessment labels.
+The JD Analyst and Resume Analyst validate their structured outputs before publishing them to workflow state. The Match Assessor compares that evidence; the Improvement Agent adds resume suggestions, recruiter clarifications, and possible gaps.
 
 ## Local setup
 
@@ -48,13 +48,14 @@ Open `http://127.0.0.1:8000/docs` to try `POST /assess`. In Swagger, use **Autho
 
 PDF text is extracted with `pypdf`; DOCX content is extracted with `python-docx`, including paragraphs and tables in document order. Scanned PDFs without extractable text are not supported. Unsupported file types and files with no extractable text are rejected.
 
-The endpoint currently returns a `MatchAnalysis` JSON response. An Improvement Agent and a readable downloadable report are planned, but are not implemented yet. The prototype uses an in-memory ADK session service.
+The endpoint returns a downloadable DOCX report with three sections: **Candidate Suggestions (from resume)**, **Recruiter Clarifications (from job description)**, and **Possible Gaps**. Feedback items include exact cited excerpts with source IDs. The prototype uses an in-memory ADK session service.
 
 ## Project layout
 
 - `jd_analyst/` — JD extraction schema, instructions, callbacks, and validation.
 - `resume_analyst/` — resume evidence schema, instructions, callbacks, and validation.
 - `match_assessor/` — comparison schema, instructions, callbacks, and validation.
-- `workflow/` — parallel analysis, join, then assessment.
-- `api/` — FastAPI endpoint, request service, and document parsing.
+- `improvement_agent/` — grounded feedback schema, instructions, callbacks, and validation.
+- `workflow/` — parallel analysis, join, match assessment, then improvement feedback.
+- `api/` — FastAPI endpoint, request service, document parsing, and DOCX report builder.
 - `engineering-journal.md` — design decisions and implementation notes.

@@ -20,6 +20,19 @@ def validate_match(
 ) -> list[str] | None:
     """Check references and structural consistency, not semantic correctness."""
     errors = []
+
+    assessment_ids = [assessment.assessment_id for assessment in analysis.assessments ]
+    if len(assessment_ids) != len(set(assessment_ids)):
+        duplicates = [assessment_id for assessment_id, count in Counter(assessment_ids).items() if count > 1]
+        if duplicates:
+            errors.append(f"Duplicate assessment IDs: {duplicates}")
+    for assessment_id in assessment_ids:
+        if not assessment_id.strip():
+            errors.append("Blank assessment ids detected")
+            break
+    if errors:
+        return errors
+
     jd_ids = [
         item.item_id
         for category in JD_CATEGORIES
@@ -57,11 +70,18 @@ def validate_match(
 
         if not assessment.reason.strip():
             errors.append(f"{location}: reason must not be blank")
+
         question = assessment.clarification_question
+        target = assessment.clarification_recipient
+        has_question = question is not None and bool(question.strip())
+
         if question is not None and not question.strip():
             errors.append(f"{location}: question must be nonblank or null")
-        if assessment.assessment_label == "clarification_needed" and question is None:
-            errors.append(f"{location}: clarification_needed requires a question")
+        if has_question != (target is not None):
+            errors.append(f"{location}: question and recipient must both be present or both be null")
+
+        if assessment.assessment_label == "clarification_needed" and not has_question:
+            errors.append(f"{location}: clarification_needed requires a nonblank question and recipient")
         if assessment.assessment_label in evidence_required_labels and not assessment.evidence_ids:
             errors.append(f"{location}: this label requires evidence references")
         if assessment.assessment_label == "not_demonstrated" and assessment.evidence_ids:

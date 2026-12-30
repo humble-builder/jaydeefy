@@ -2,16 +2,19 @@ import asyncio, logging
 from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Form, File, UploadFile, Security
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from fastapi.security import APIKeyHeader
 from .schemas import AssessmentRequest
 from .service import assess as run_assessment
-from match_assessor.schemas import MatchAnalysis
 from .helper import DocumentParser
+from .report import build_feedback_report
 
 app = FastAPI(title="jaydeefy")
 parser = DocumentParser()
 logger = logging.getLogger(__name__)
 load_dotenv(Path(__file__).resolve().parents[1] / "api" / ".env")
+DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 google_api_key_header = APIKeyHeader(
     name="X-Google-API-Key",
@@ -21,16 +24,26 @@ google_api_key_header = APIKeyHeader(
 @app.post(
     "/assess",
     summary="Assess resume against JD",
-    description="Evaluates how well a candidate's resume demonstrates the requirements in a job description.",
+    description="Assesses resume evidence against a job description and downloads grouped feedback.",
     tags=["assessment"],
-    response_model=MatchAnalysis
+    response_class=StreamingResponse,
+    response_model=None,
+    responses={
+        200: {
+            "content": {
+                DOCX_MEDIA_TYPE: {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            }
+        }
+    },
 )
 async def assess_endpoint(
     gemini_api_key: str = Security(google_api_key_header),
     jd_text: str = Form("", description="Job description as raw text"),
     jd_file: UploadFile=File(None, description="PDF or DOCX file for the JD if available"),
     resume_file: UploadFile=File(description="PDF or DOCX file for your resume")
-) -> MatchAnalysis:
+) -> StreamingResponse:
 
     if not gemini_api_key or not gemini_api_key.strip():
         raise HTTPException(status_code=403, detail="Please provide a gemini api key")
@@ -68,4 +81,16 @@ async def assess_endpoint(
             logger.exception("Assessment execution failed")
             raise HTTPException(status_code=500, detail="Assessment could not be completed!!")
     else:
-        return result
+        try:
+            report = await run_in_threadpool(build_feedback_report, result)
+        except Exception as exc:
+            logger.exception("Feedback report generation failed")
+            raise HTTPException(status_code=500, detail="Assessment report could not be generated.") from exc
+
+        return StreamingResponse(
+            report,
+            media_type=DOCX_MEDIA_TYPE,
+            headers={
+                "Content-Disposition": 'attachment; filename="jaydeefy-improvement-suggestions.docx"'
+            },
+        )
