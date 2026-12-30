@@ -1,4 +1,4 @@
-import asyncio, logging
+import asyncio, logging, os
 from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Form, File, UploadFile, Security
@@ -18,7 +18,7 @@ DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingm
 
 google_api_key_header = APIKeyHeader(
     name="X-Google-API-Key",
-    auto_error=True,
+    auto_error=False,
 )
 
 @app.post(
@@ -39,14 +39,27 @@ google_api_key_header = APIKeyHeader(
     },
 )
 async def assess_endpoint(
-    gemini_api_key: str = Security(google_api_key_header),
+    gemini_api_key: str | None = Security(google_api_key_header),
     jd_text: str = Form("", description="Job description as raw text"),
     jd_file: UploadFile=File(None, description="PDF or DOCX file for the JD if available"),
     resume_file: UploadFile=File(description="PDF or DOCX file for your resume")
 ) -> StreamingResponse:
 
-    if not gemini_api_key or not gemini_api_key.strip():
+    header_key = gemini_api_key if gemini_api_key and gemini_api_key.strip() else None
+    env_key = os.getenv("GEMINI_API_KEY")
+    env_key = env_key if env_key and env_key.strip() else None
+
+    logger.info(
+        "Assessment request reached endpoint; header_key_present=%s; env_key_present=%s",
+        bool(header_key),
+        bool(env_key),
+    )
+
+    resolved_api_key = header_key or env_key
+    if not resolved_api_key:
         raise HTTPException(status_code=403, detail="Please provide a gemini api key")
+
+    logger.info("Gemini API key source selected: %s", "header" if header_key else "environment")
 
     has_jd_text = bool(jd_text and jd_text.strip())
     has_jd_file = bool(jd_file and jd_file.filename)
@@ -66,7 +79,7 @@ async def assess_endpoint(
     try:
         request = AssessmentRequest(jd_text=job_description, resume_text=user_resume)
         async with asyncio.timeout(120):
-            result = await run_assessment(request, gemini_api_key)
+            result = await run_assessment(request, resolved_api_key)
 
     except TimeoutError as exc:
         raise HTTPException(status_code=504, detail="Assessment timed out!! Please try again.")
