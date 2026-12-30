@@ -9,14 +9,13 @@
 
 ```text
 Job description → JD Analyst ───────┐
-                                  ├→ Match Assessor → requirement-level findings
+                                  ├→ Match Assessor → Improvement Agent → DOCX report
 Resume ────────→ Resume Analyst ────┘
 ```
 
 → First two agents work independently, in parallel.
 → They communicate through structured outputs.
-→ Current endpoint returns structured match findings.
-→ The next product step is an Improvement Agent that gives evidence-grounded, honest resume suggestions and a downloadable report.
+→ Current endpoint returns a downloadable report with evidence-grounded feedback.
 → Clarification questions stay in the report; this prototype does not add an interactive follow-up UI.
 
 **Remember:** assess what the resume demonstrates. Missing evidence ≠ missing ability.
@@ -132,16 +131,18 @@ JD distinction:
 
 **Job →** compare one JD requirement against relevant resume evidence.
 
-### Final six fields ✓
+### Final eight fields ✓
 
-1. `requirement_ids` → one or more JD `item_id` references; equivalent JD items can be grouped.
-2. `evidence_ids` → references resume evidence; zero, one, or many IDs.
-3. `assessment_label` → result for this requirement.
-4. `reason` → short justification for assigning that label.
-5. `uncertainty_level` → low / medium / high.
-6. `clarification_question` → decision-relevant question; otherwise empty.
+1. `assessment_id` → unique reference for this assessment; used to link Improvement Agent feedback.
+2. `requirement_ids` → one or more JD `item_id` references; equivalent JD items can be grouped.
+3. `evidence_ids` → references resume evidence; zero, one, or many IDs.
+4. `assessment_label` → result for this requirement.
+5. `reason` → short justification for assigning that label.
+6. `uncertainty_level` → low / medium / high.
+7. `clarification_question` → decision-relevant question; otherwise null.
+8. `clarification_recipient` → `candidate`, `recruiter`, or null with no question.
 
-The schema does not yet identify whether a clarification is for the candidate or recruiter. Add an explicit optional recipient field before building the Improvement Agent, so it can separate JD questions from resume improvements.
+The Improvement Agent uses `assessment_id` to link feedback to one grouped assessment. The question recipient separates resume details to clarify with the candidate from JD wording to clarify with the recruiter.
 
 ### Why references?
 
@@ -229,20 +230,47 @@ Remember → absence alone should not block an application.
 
 ---
 
+## 04 / Improvement Agent and report
+
+**Job →** turn each assessment into a grounded candidate suggestion, recruiter clarification, or possible gap.
+
+### Feedback shape
+
+- `Feedback.feedback` contains entries only when that assessment has useful feedback.
+- Each entry links to one `assessment_id`; requirement groups stay inside the Match Assessor output.
+- Each `Suggestion` has one populated destination: `candidate_suggestion`, `recruiter_clarification`, or `possible_gap`.
+- Each destination contains `feedback_text` plus one or more `evidence_excerpts`.
+- Each excerpt records `source` (`jd` or `resume`), the corresponding `source_id`, and exact excerpt text.
+- Candidate suggestions cite resume evidence. Recruiter clarifications cite job-description excerpts.
+- A not-demonstrated gap cites the JD requirement; an explicit mismatch cites both JD and resume excerpts.
+
+### Downloadable DOCX
+
+The `/assess` endpoint returns one DOCX with three grouped sections:
+
+1. **Candidate Suggestions (from resume)** → quoted resume evidence, reason, suggestion.
+2. **Recruiter Clarifications (from job description)** → quoted JD excerpt, reason, clarification.
+3. **Possible Gaps** → quoted excerpt(s), each followed by its source, reason, possible gap.
+
+Items are numbered within each section; page breaks separate the sections. The report uses validated `Feedback`, not raw MatchAnalysis JSON.
+
+---
+
 ## Implementation status
 
 - [x] JD Analyst output agreed.
 - [x] Resume Analyst output agreed.
-- [x] Match Assessor six fields agreed.
+- [x] Match Assessor eight fields agreed.
 - [x] Assessment labels and evidence rules recorded.
 - [x] Implement the analysts and validate their outputs.
-- [x] Build the ADK workflow: JD and Resume Analysts in parallel, then Match Assessor.
+- [x] Build the ADK workflow: JD and Resume Analysts in parallel, then Match Assessor, then Improvement Agent.
 - [x] Add the FastAPI `/assess` endpoint and normalize inputs to `AssessmentRequest`.
 - [x] Replace Docling with `pypdf` and `python-docx` for PDF/DOCX text extraction.
 - [x] Accept Gemini BYOK through the `X-Google-API-Key` request header; keep `ADK_MODEL` in `api/.env`.
-- [ ] Add an explicit clarification recipient (`candidate` or `recruiter`) to each assessment.
-- [ ] Add an Improvement Agent for evidence-grounded resume suggestions.
-- [ ] Generate a readable downloadable DOCX report from the assessment and suggestions.
+- [x] Add an explicit clarification recipient (`candidate` or `recruiter`) to each assessment.
+- [x] Add an Improvement Agent for evidence-grounded suggestions, recruiter clarifications, and possible gaps.
+- [x] Validate feedback links and exact source excerpts against the JD and resume analyses.
+- [x] Generate a grouped downloadable DOCX report.
 
 ## Recent API and upload notes
 
@@ -251,6 +279,7 @@ Remember → absence alone should not block an application.
 - `pypdf` extracts text from PDFs; scanned/image-only PDFs without embedded text are unsupported.
 - `python-docx` walks paragraphs and tables in document order. Table formatting is reduced to row text.
 - `api/.env` is local-only and ignored by Git. It contains `ADK_MODEL`; callers provide their Gemini API key in `X-Google-API-Key`.
-- The API currently returns `MatchAnalysis` JSON. The Improvement Agent and downloadable DOCX report are planned, not implemented.
+- The API returns a DOCX report grouped into candidate suggestions, recruiter clarifications, and possible gaps.
+- Feedback details include exact source excerpts and source IDs; the Improvement Agent validator checks those excerpts against the validated JD and resume analyses.
 
 **Revision cue → Extract → reference → compare → explain → clarify → suggest → report.**
