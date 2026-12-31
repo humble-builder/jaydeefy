@@ -1,6 +1,18 @@
 from .schemas import ResumeAnalysis, ExperienceDuration
 from collections import Counter
 import logging
+import re
+
+
+def __normalize_excerpt_text(text: str) -> str:
+    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text)
+    text = re.sub(r"-[ \t]*\r?\n[ \t]*", "-", text)
+    # Keep technical-token punctuation together when PDF extraction wraps a line.
+    text = re.sub(r"(?<=\w)\.[ \t]*\r?\n[ \t]*(?=[a-z0-9])", ".", text)
+    text = re.sub(r"(?<=\w)[ \t]*\r?\n[ \t]*(?=\+\+|[#/_&%])", "", text)
+    text = re.sub(r"(?<=[+#/_&%])[ \t]*\r?\n[ \t]*(?=[\w+#])", "", text)
+    text = re.sub(r"\s*[:：]\s*", " ", text)
+    return " ".join(text.split())
 
 
 def __has_unique_evidences(analysed_evidence_ids: list[str]) -> list[str]:
@@ -82,7 +94,7 @@ def __is_excerpt_found(resume_excerpts: list[tuple[str, str]], source_resume: st
     for evidence_id in lookup:
         if lookup[evidence_id].strip() == "":
             error.append(empty_excerpt_error_message.format(evidence_id))
-        elif lookup[evidence_id] not in source_resume:
+        elif __normalize_excerpt_text(lookup[evidence_id]) not in __normalize_excerpt_text(source_resume):
             error.append(mismatch_excerpt_error_message.format(evidence_id))
 
     return error

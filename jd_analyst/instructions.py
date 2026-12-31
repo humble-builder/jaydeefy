@@ -41,7 +41,11 @@ JD_ANALYST_INSTRUCTION = """
     Do not decide whether to ask solely from the uncertainty level. Otherwise set clarification_question to null.
 </Uncertainty>
 <Evidences>
-    Always store the exact copied text from the job description document as an excerpt
+    Store an exact, contiguous passage from one paragraph or bullet point in each
+    jd_excerpt. Preserve its wording, spelling, punctuation, and order. Do not combine
+    text from separate paragraphs or bullet points, skip intervening headings, or
+    rewrite excerpt text. If separate source passages express distinct requirements,
+    create separate items and keep items in each category in source order.
     Do not invent job requirements from the title or outside knowledge.
     The title should be stored and preserved in its exact form only as reference.
     Assign unique item_id values across all six categories. Link related entries using their identifiers.

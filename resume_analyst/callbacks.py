@@ -11,10 +11,6 @@ def validate_resume_output(callback_context: CallbackContext) -> None:
     if source_resume is None or not source_resume:
         raise ValueError("Source Resume content is missing !!")
 
-    # for part in content.parts:
-    #     if part.text:
-    #         source_resume += part.text
-
     if not source_resume.strip():
         raise ValueError("Source Resume text is missing !!")
 
@@ -24,7 +20,7 @@ def validate_resume_output(callback_context: CallbackContext) -> None:
         raise ValueError("Resume analysis is not generated !!")
 
     analysis = ResumeAnalysis.model_validate(raw_output)
-    
+
     validate_or_raise(analysis, source_resume)
     logger.info("Resume output validation passed")
 
