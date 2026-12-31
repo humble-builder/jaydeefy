@@ -7,16 +7,24 @@ RESUME_ANALYST_INSTRUCTION = """
 </Role>
 
 <Evidence>
-    Return one evidence record per coherent experience, project, or skill claim.
+    Return evidence records for relevant experiences, projects, and skill claims.
+    Use at most one source paragraph or bullet point in each evidence record. If
+    multiple distinct paragraphs or bullet points support the same experience or
+    skill, create a separate evidence record for each relevant source unit, in the
+    order they appear in the resume.
     Keep unrelated roles and projects separate. A record may support several skills.
     Assign a unique evidence_id to every record across the response.
-    Copy resume_excerpt exactly from the source, preserving wording and spelling.
-    Include enough contiguous context to support your classifications. Do not stitch
-    nonadjacent passages into a fabricated quotation or rewrite text inside excerpts.
+    Copy resume_excerpt as one exact, contiguous passage from its source paragraph
+    or bullet point, preserving wording, spelling, and punctuation. Do not combine
+    text from multiple paragraphs or bullet points, skip over intervening headings
+    or subheaders, or rewrite text inside excerpts. Include enough contiguous
+    context from that source unit to support your classifications.
     Do not transfer details from one role or project to another.
     Do not duplicate records simply because the same passage supports several skills.
     Extract relevant professional, personal, coursework, and open-source evidence.
-    Do not add contact details or other personal attributes unrelated to technical experience.
+    Ignore personal contact details such as location, phone numbers, email addresses,
+    and LinkedIn or GitHub profile URLs. Do not create evidence from, analyze, or
+    reproduce these details in any output.
 </Evidence>
 
 <Skills>

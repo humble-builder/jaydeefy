@@ -2,7 +2,9 @@ from io import BytesIO
 
 from docx import Document
 from docx.document import Document as DocumentClass
-from docx.shared import Inches
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt
 
 from improvement_agent.schemas import Feedback, FeedbackDetail, Suggestion
 
@@ -12,6 +14,23 @@ SECTIONS = (
     ("Recruiter Clarifications (from job description)", "recruiter_clarification", "Clarification", False),
     ("Possible Gaps", "possible_gap", "Possible gap", True),
 )
+
+
+def _add_section_divider(document: DocumentClass) -> None:
+    paragraph = document.add_paragraph()
+    paragraph.paragraph_format.space_before = Pt(4)
+    paragraph.paragraph_format.space_after = Pt(8)
+    paragraph.paragraph_format.line_spacing = Pt(1)
+    paragraph.add_run(" ").font.size = Pt(1)
+
+    borders = OxmlElement("w:pBdr")
+    bottom = OxmlElement("w:bottom")
+    bottom.set(qn("w:val"), "single")
+    bottom.set(qn("w:sz"), "4")
+    bottom.set(qn("w:space"), "1")
+    bottom.set(qn("w:color"), "A6A6A6")
+    borders.append(bottom)
+    paragraph._p.get_or_add_pPr().append(borders)
 
 
 def _write_item(
@@ -76,7 +95,7 @@ def build_feedback_report(feedback: Feedback) -> BytesIO:
                 )
 
         if section_index < len(SECTIONS) - 1:
-            document.add_page_break()
+            _add_section_divider(document)
 
     buffer = BytesIO()
     document.save(buffer)

@@ -1,6 +1,18 @@
 from .schemas import JDAnalysis
 from collections import Counter
 import logging
+import re
+
+
+def __normalize_excerpt_text(text: str) -> str:
+    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text)
+    text = re.sub(r"-[ \t]*\r?\n[ \t]*", "-", text)
+    # Keep technical-token punctuation together when PDF extraction wraps a line.
+    text = re.sub(r"(?<=\w)\.[ \t]*\r?\n[ \t]*(?=[a-z0-9])", ".", text)
+    text = re.sub(r"(?<=\w)[ \t]*\r?\n[ \t]*(?=\+\+|[#/_&%])", "", text)
+    text = re.sub(r"(?<=[+#/_&%])[ \t]*\r?\n[ \t]*(?=[\w+#])", "", text)
+    text = re.sub(r"\s*[:：]\s*", " ", text)
+    return " ".join(text.split())
 
 def validate_analysis(analysis: JDAnalysis) -> list[str]|None:
     duplicate_item_error_message = "Duplicate Analysis Entry found in JD analysis -> {}"
@@ -72,7 +84,7 @@ def __is_excerpt_found(analyzed_items: list[tuple[str, str]], source_jd: str) ->
     for item_id in lookup:
         if lookup[item_id].strip() == "":
             error.append(empty_excerpt_error_message.format(item_id))
-        elif lookup[item_id] not in source_jd:
+        elif __normalize_excerpt_text(lookup[item_id]) not in __normalize_excerpt_text(source_jd):
             error.append(mismatch_excerpt_error_message.format(item_id))
 
     return error
