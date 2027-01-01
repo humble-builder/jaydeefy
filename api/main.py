@@ -17,7 +17,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / "api" / ".env")
 DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 google_api_key_header = APIKeyHeader(
-    name="X-Google-API-Key",
+    name="X-Jaydeefy-API-Key",
     # auto_error=False,
 )
 
