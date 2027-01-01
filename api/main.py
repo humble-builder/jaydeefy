@@ -1,7 +1,7 @@
 import asyncio, logging, os
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Form, File, UploadFile, Security
+from fastapi import FastAPI, HTTPException, Form, File, UploadFile, Depends
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from fastapi.security import APIKeyHeader
@@ -18,7 +18,7 @@ DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingm
 
 google_api_key_header = APIKeyHeader(
     name="X-Google-API-Key",
-    auto_error=False,
+    # auto_error=False,
 )
 
 @app.post(
@@ -39,7 +39,7 @@ google_api_key_header = APIKeyHeader(
     },
 )
 async def assess_endpoint(
-    gemini_api_key: str | None = Security(google_api_key_header),
+    gemini_api_key: str = Depends(google_api_key_header),
     jd_text: str = Form("", description="Job description as raw text"),
     jd_file: UploadFile=File(None, description="PDF or DOCX file for the JD if available"),
     resume_file: UploadFile=File(description="PDF or DOCX file for your resume")
@@ -55,7 +55,7 @@ async def assess_endpoint(
         bool(env_key),
     )
 
-    resolved_api_key = header_key or env_key
+    resolved_api_key = header_key #or env_key
     if not resolved_api_key:
         raise HTTPException(status_code=403, detail="Please provide a gemini api key")
 
